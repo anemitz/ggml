@@ -358,7 +358,7 @@ static bool ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
     // F16 is the only compute type that can not satisfy a request for BF16
     if (prec == GGML_PREC_BF16 && compute_type == GGML_TYPE_F16) {
         compute_type = fast_bf16_hardware_available(cc) ? GGML_TYPE_BF16 : GGML_TYPE_F32;
-    } else if (prec == GGML_PREC_F32) {
+    } else if (prec == GGML_PREC_F32 && !(compute_type == GGML_TYPE_F16 && dst->type == GGML_TYPE_F32)) {
         compute_type = GGML_TYPE_F32;
     }
 
@@ -381,7 +381,9 @@ static bool ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
 
     // if the GEMM writes another type than dst, it writes a temporary tensor that is then converted into dst;
     // the temporary tensor takes this function again so that the F32 GEMM below is chunked for it as well
-    const ggml_type type_cublas = ggml_cuda_cublas_preferred_type(compute_type, dst->type, cc);
+    // The F32 destination selects F32 accumulation in the GEMM without widening F16 operands.
+    const ggml_type type_cublas = (prec == GGML_PREC_F32 && compute_type == GGML_TYPE_F16 && dst->type == GGML_TYPE_F32)
+        ? GGML_TYPE_F32 : ggml_cuda_cublas_preferred_type(compute_type, dst->type, cc);
     if (type_cublas != dst->type) {
         bool scale_applied = false;
         ggml_cuda_mul_mat_via_type(ctx, dst, type_cublas, [&](ggml_tensor * dst_cublas) {
