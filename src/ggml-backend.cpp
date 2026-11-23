@@ -975,11 +975,32 @@ void ggml_backend_event_wait(ggml_backend_t backend, ggml_backend_event_t event)
     backend->iface.event_wait(backend, event);
 }
 
-static void ggml_backend_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * cgraph, struct ggml_backend_graph_optimize_params * params) {
+static void ggml_backend_graph_optimize_impl(ggml_backend_t backend, struct ggml_cgraph * cgraph, struct ggml_backend_graph_optimize_params * params) {
     GGML_ASSERT(backend);
     if (backend->iface.graph_optimize != NULL) {
         backend->iface.graph_optimize(backend, cgraph, params);
     }
+}
+
+// no backend asks for scratch memory yet; a caller that allocates the graph with ggml_gallocr cannot place it
+static struct ggml_tensor * ggml_backend_graph_optimize_no_scratch(void * user_data, size_t nbytes, struct ggml_tensor * first, struct ggml_tensor * last) {
+    GGML_UNUSED(user_data);
+    GGML_UNUSED(nbytes);
+    GGML_UNUSED(last);
+    GGML_ABORT("ggml_backend_graph_optimize: the backend asked for scratch memory before %s; use ggml_backend_sched", first->name);
+}
+
+void ggml_backend_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * cgraph,
+        void (*add_alloc_dep)(void * user_data, struct ggml_tensor * tensor, struct ggml_tensor * until), void * user_data) {
+    GGML_ASSERT(add_alloc_dep);
+
+    struct ggml_backend_graph_optimize_params params = {
+        /* .add_alloc_dep = */ add_alloc_dep,
+        /* .add_scratch   = */ ggml_backend_graph_optimize_no_scratch,
+        /* .user_data     = */ user_data,
+    };
+
+    ggml_backend_graph_optimize_impl(backend, cgraph, &params);
 }
 
 // Backend device
@@ -1932,7 +1953,7 @@ void ggml_backend_sched_split_graph(ggml_backend_sched_t sched, struct ggml_cgra
         struct ggml_backend_sched_split * split = &sched->splits[i];
         split->graph = ggml_graph_view(graph, split->i_start, split->i_end);
 
-        ggml_backend_graph_optimize(sched->backends[split->backend_id], &split->graph, &opt_params);
+        ggml_backend_graph_optimize_impl(sched->backends[split->backend_id], &split->graph, &opt_params);
     }
 
     const auto & alloc_deps = opt_state.alloc_deps;
