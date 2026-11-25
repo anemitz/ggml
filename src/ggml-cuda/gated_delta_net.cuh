@@ -5,6 +5,8 @@
 struct ggml_cuda_gated_delta_net_fused_cache {
     float * data;        // rollback slot 0
     int64_t slot_stride; // between rollback slots (0 when K==1)
+    // with K==1 and no replay, each sequence's row of the cache at data; nullptr for consecutive rows
+    const int32_t * rows = nullptr;
 
     // rs_replay: the cpys of the k, v, g, beta inputs into the pending rows, null when not fused
     float * in_dst[4] = {};
