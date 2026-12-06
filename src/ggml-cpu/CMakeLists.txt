@@ -114,6 +114,17 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
             set(GGML_ARM_MSVC OFF)
         endif()
 
+        # Keep this CPU variant portable. Only its block-scaled Q8 kernel uses SVE256 I8MM.
+        if (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND (tag_name STREQUAL "armv8.2_1" OR GGML_CPU_ARM_ARCH STREQUAL "armv8.2-a+dotprod"))
+            check_cxx_compiler_flag("-march=armv8.2-a+sve+i8mm" GGML_COMPILER_SUPPORTS_Q8_SVE256)
+            if (GGML_COMPILER_SUPPORTS_Q8_SVE256)
+                set(q8_sve256_source ggml-cpu/arch/arm/q8-sve256.cpp)
+                list(APPEND GGML_CPU_SOURCES ${q8_sve256_source})
+                set_source_files_properties(${q8_sve256_source} PROPERTIES COMPILE_OPTIONS "-march=armv8.2-a+sve+i8mm;-fno-lto;-ffp-contract=off")
+                target_compile_definitions(${GGML_CPU_NAME} PRIVATE GGML_USE_Q8_SVE256)
+            endif()
+        endif()
+
         if (GGML_ARM_MSVC AND NOT GGML_NATIVE)
             message(FATAL_ERROR "MSVC on ARM requires GGML_NATIVE=ON, use clang for GGML_CPU_ARM_ARCH / GGML_CPU_ALL_VARIANTS")
         else()

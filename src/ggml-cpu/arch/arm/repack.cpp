@@ -9,6 +9,25 @@
 #include "simd-mappings.h"
 #include "traits.h"
 
+#if defined(GGML_USE_Q8_SVE256)
+#include <asm/hwcap.h>
+#include <sys/auxv.h>
+#include <sys/prctl.h>
+#include "q8-sve256.h"
+
+static bool ggml_q8_sve256_available() {
+#if defined(HWCAP_SVE) && defined(HWCAP2_SVEI8MM) && defined(HWCAP2_I8MM) && defined(PR_SVE_GET_VL) && defined(PR_SVE_VL_LEN_MASK)
+    static const unsigned long required = HWCAP2_SVEI8MM | HWCAP2_I8MM;
+    static const bool supported = (getauxval(AT_HWCAP) & HWCAP_SVE) && (getauxval(AT_HWCAP2) & required) == required;
+    if (supported) {
+        const int vl = prctl(PR_SVE_GET_VL);
+        return vl >= 0 && (vl & PR_SVE_VL_LEN_MASK) == 32;
+    }
+#endif
+    return false;
+}
+#endif
+
 #include <cmath>
 #include <cstring>
 #include <cassert>
@@ -6216,6 +6235,18 @@ void ggml_gemm_q8_0_4x4_q8_0(int                        n,
     UNUSED(ncols_interleaved);
     UNUSED(blocklen);
 
+#if defined(GGML_USE_Q8_SVE256)
+    const int tiled_rows = nr - nr % 8;
+    if (tiled_rows && nc % 8 == 0 && ggml_q8_sve256_available()) {
+        ggml_gemm_q8_0_8x8_sve256(s, bs, vx, vy, nb, tiled_rows, nc);
+        if (tiled_rows == nr) {
+            return;
+        }
+        s += tiled_rows * bs;
+        vy = static_cast<const block_q8_0x4 *>(vy) + (tiled_rows / 4) * nb;
+        nr -= tiled_rows;
+    }
+#endif
 #if defined(__aarch64__) && defined(__ARM_NEON) && defined(__ARM_FEATURE_DOTPROD)
     for (int y = 0; y < nr / 4; y++) {
         const block_q8_0x4 * a_ptr = (const block_q8_0x4 *) vy + (y * nb);
