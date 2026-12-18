@@ -2824,7 +2824,7 @@ void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_opti
 
         // only checks that do not depend on the batch size, the norm kernel checks the rest
         const int64_t ne0 = mul->ne[0];
-        if (!enabled || (mul->type != GGML_TYPE_F32 && mul->type != GGML_TYPE_BF16) || ne0 % QK8_1 != 0 || ne0 > 4*4096) {
+        if (!enabled || !params->add_scratch || (mul->type != GGML_TYPE_F32 && mul->type != GGML_TYPE_BF16) || ne0 % QK8_1 != 0 || ne0 > 4*4096) {
             continue;
         }
         producers[mul] = { i, -1 };

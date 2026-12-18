@@ -113,7 +113,7 @@ extern "C" {
     // the backend calls add_alloc_dep(user_data, tensor, until) for each tensor that must stay allocated until the node `until` has been computed
     // ggml_backend_sched calls this itself; callers that allocate the graph with ggml_gallocr must call it before allocating and honor add_alloc_dep,
     // e.g. by inserting after `until` a GGML_OP_NONE node with the kept tensors as srcs, as ggml_backend_sched does
-    // a backend that asks for scratch memory aborts here; ggml_backend_sched is the only caller that places scratch
+    // optimizations that require scheduler-managed scratch memory are skipped here
     GGML_API void ggml_backend_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * cgraph,
             void (*add_alloc_dep)(void * user_data, struct ggml_tensor * tensor, struct ggml_tensor * until), void * user_data);
 

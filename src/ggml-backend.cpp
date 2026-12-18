@@ -987,21 +987,13 @@ static void ggml_backend_graph_optimize_impl(ggml_backend_t backend, struct ggml
     }
 }
 
-// no backend asks for scratch memory yet; a caller that allocates the graph with ggml_gallocr cannot place it
-static struct ggml_tensor * ggml_backend_graph_optimize_no_scratch(void * user_data, size_t nbytes, struct ggml_tensor * first, struct ggml_tensor * last) {
-    GGML_UNUSED(user_data);
-    GGML_UNUSED(nbytes);
-    GGML_UNUSED(last);
-    GGML_ABORT("ggml_backend_graph_optimize: the backend asked for scratch memory before %s; use ggml_backend_sched", first->name);
-}
-
 void ggml_backend_graph_optimize(ggml_backend_t backend, struct ggml_cgraph * cgraph,
         void (*add_alloc_dep)(void * user_data, struct ggml_tensor * tensor, struct ggml_tensor * until), void * user_data) {
     GGML_ASSERT(add_alloc_dep);
 
     struct ggml_backend_graph_optimize_params params = {
         /* .add_alloc_dep = */ add_alloc_dep,
-        /* .add_scratch   = */ ggml_backend_graph_optimize_no_scratch,
+        /* .add_scratch   = */ nullptr,
         /* .user_data     = */ user_data,
     };
 

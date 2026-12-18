@@ -126,6 +126,7 @@ extern "C" {
         // can be called multiple times for the same tensor: the longest lifetime applies
         void (*add_alloc_dep)(void * user_data, struct ggml_tensor * tensor, struct ggml_tensor * until);
 
+        // null for direct graph allocation; skip optimizations that need scheduler-managed scratch
         // reserve `nbytes` of memory in the compute buffer of the backend, e.g. for data that several nodes share
         // the memory is reserved from before `first` is computed until `last` has been computed: outside of that range the
         // allocator can give it to other tensors, so its contents do not carry over between evaluations of the graph
